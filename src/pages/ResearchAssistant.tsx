@@ -1,0 +1,41 @@
+import { useEffect, useRef, useState } from 'react'
+import { copyText } from '../utils/copy'
+import { Send, Copy, Trash2, Info, RotateCcw, Loader2 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { askLLM, systemPrompt, DEFAULT_AI, LABEL, type AiConfig } from '../services/researchAssistant/llm'
+import { useLocal } from '../hooks/useLocal'
+import type { Profile } from '../types'
+type Msg = { role: 'user' | 'guide'; text: string; alt?: string; src?: string }
+const RULES: { k: RegExp; basic: string; adv: string }[] = [
+  { k: /title/i, basic: 'A good title names what you study, who you study, and where. Example: "Reading Habits of Grade 5 Pupils in a Public School." What is your topic and who will you study?', adv: 'A strong title states the variables, population, setting and (for quantitative work) the relationship tested, in roughly 10–20 words. Share your draft title and I will check it against these parts.' },
+  { k: /problem|statement/i, basic: 'The research problem is the question or issue you want to solve. Start with: "What is happening that needs to be understood?" What problem did you notice?', adv: 'Frame the problem as a gap between what is known and what is needed, supported by evidence from literature. What evidence shows the issue exists in your setting?' },
+  { k: /objective/i, basic: 'Objectives say what you want to find out. Begin each with a verb like "to describe", "to compare" or "to find out". What is your main goal?', adv: 'Write one general objective and 3–5 specific objectives that map one-to-one to your research questions, using measurable verbs (determine, compare, examine, explore).' },
+  { k: /question/i, basic: 'Research questions are what your study will answer. Try the Research Question Generator page; it builds questions from your topic.', adv: 'Align each question with your design: descriptive (what/how much), comparative (difference), correlational (relationship), qualitative (how/why/meaning). The Research Question Generator page drafts these from your variables.' },
+  { k: /variable/i, basic: 'A variable is something that can change, like study time or test scores. What two things do you think are connected in your topic?', adv: 'Identify the independent, dependent, and possible moderating or control variables, then define each operationally: how it will be measured.' },
+  { k: /method|qualitative|quantitative|mixed|design/i, basic: 'Quantitative research uses numbers (surveys, tests). Qualitative research uses words (interviews, observations). Do you want to measure something or understand experiences?', adv: 'The design follows from the question: measurement and relationships suggest quantitative designs; meaning and process suggest qualitative ones; both suggest mixed methods. See the Research Methodology page. What is your main question?' },
+  { k: /gap/i, basic: 'A research gap is something other studies have not looked at yet, like a different place or group of people.', adv: 'Gaps can be population, geographic, methodological, theoretical or contradictory-evidence gaps. A gap must be supported by the literature you reviewed; it is a claim to verify, not to assume.' },
+  { k: /rrl|literature|rrs|related stud/i, basic: 'Related literature is what experts already wrote about your topic. Find sources in the Literature Explorer and save them.', adv: 'RRL covers concepts and theories; RRS covers empirical studies. Group sources by theme, then synthesize agreement and disagreement rather than summarizing one source at a time. Use the RRS Explorer for the study matrix.' },
+  { k: /framework|theor|concept/i, basic: 'A conceptual framework is a simple drawing showing how your ideas connect, like boxes with arrows.', adv: 'The theoretical framework names an established theory that explains the phenomenon; the conceptual framework operationalizes it into your variables (often an IPO or IV–DV diagram).' },
+  { k: /sampl|respondent|population/i, basic: 'Respondents are the people who answer your study. Choose people who know about your topic and who you can actually reach.', adv: 'Define the population, then choose a sampling technique (probability: random, stratified; non-probability: purposive, convenience) and justify sample size, e.g. with a power analysis or Slovin’s formula where your school requires it.' },
+]
+const PROMPTS = ['How do I write a research title?', 'What are variables?', 'Qualitative or quantitative?', 'What is a research gap?', 'How do I choose respondents?']
+export default function ResearchAssistant({ profile }: { profile: Profile }) {
+  const [msgs, setMsgs] = useLocal<Msg[]>('chat', []); const [q, setQ] = useState(''); const end = useRef<HTMLDivElement>(null)
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs])
+  const reply = (t: string): Msg => { const r = RULES.find(x => x.k.test(t)); return r ? { role: 'guide', text: profile.level < 3 ? r.basic : r.adv, alt: profile.level < 3 ? r.adv : r.basic } : { role: 'guide', text: 'I can help with titles, problems, objectives, questions, variables, methods, gaps, literature, frameworks and sampling. Which part of your research are you working on right now?' } }
+  const [ai] = useLocal<AiConfig>('ai', DEFAULT_AI); const live = ai.provider !== 'rules' && !!ai.key; const [busy, setBusy] = useState(false)
+  const ask = async (hist: Msg[]) => { setMsgs(hist); setBusy(true)
+    try { const text = await askLLM(ai, hist.slice(-16).map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.text })), systemPrompt(profile)); setMsgs([...hist, { role: 'guide', text, src: LABEL[ai.provider] }]) }
+    catch (e) { const r = reply(hist[hist.length - 1].text); setMsgs([...hist, { ...r, src: 'Rule-based guide', text: `AI unavailable (${(e as Error).message}). Rule-based answer: ` + r.text }]) } finally { setBusy(false) } }
+  const send = (t = q) => { if (!t.trim() || busy) return; const hist: Msg[] = [...msgs, { role: 'user', text: t }]; setQ(''); if (live) ask(hist); else setMsgs([...hist, { ...reply(t), src: 'Rule-based guide' }]) }
+  return <div className="flex flex-col h-[calc(100vh-8rem)]"><div className="flex items-center gap-3"><h1 className="text-2xl font-semibold flex-1">AI Research Assistant</h1>
+    {msgs.length > 0 && <button className="btn" onClick={() => setMsgs([])}><Trash2 size={15} />Clear</button>}</div>
+    <p className="text-sm text-muted mt-1 flex gap-1.5 items-center"><Info size={14} />{live ? <>Using {LABEL[ai.provider]}. AI can make mistakes; verify sources in the Literature Explorer.</> : <>Rule-based guide, not a language model. <Link className="text-accent" to="/settings">Add an AI key in Settings</Link> for real AI answers.</>}</p>
+    <div className="flex-1 overflow-y-auto mt-4 grid content-start gap-3">
+      {!msgs.length && <div className="flex flex-wrap gap-2">{PROMPTS.map(p => <button key={p} className="btn" onClick={() => send(p)}>{p}</button>)}</div>}
+      {msgs.map((m, i) => <div key={i} className={`max-w-[80%] rounded-lg p-3 text-sm ${m.role === 'user' ? 'justify-self-end bg-accent text-white' : 'card'}`}><p className="whitespace-pre-wrap">{m.text}</p>{m.src && <p className="text-[11px] text-muted mt-2">{m.src}</p>}
+        {m.role === 'guide' && <div className="flex gap-3 mt-2 text-muted"><button aria-label="Copy" onClick={() => copyText(m.text)}><Copy size={14} /></button>{live && <button aria-label="Regenerate" title="Regenerate" disabled={busy} onClick={() => ask(msgs.slice(0, i))}><RotateCcw size={14} /></button>}</div>}
+        {m.alt && <button className="block mt-1 text-xs text-accent" onClick={() => setMsgs(msgs.map((x, j) => j === i ? { ...x, text: x.alt!, alt: x.text } : x))}>{m.text.length < m.alt.length ? 'Show more detail' : 'Explain more simply'}</button>}</div>)}{busy && <div className="card p-3 text-sm text-muted flex gap-2 items-center w-fit"><Loader2 size={14} className="animate-spin" />Thinking…</div>}<div ref={end} /></div>
+    <div className="flex gap-2 mt-3"><input className="input" placeholder="Ask about your research" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && send()} />
+      <button className="btn-primary" aria-label="Send" onClick={() => send()}><Send size={16} /></button></div></div>
+}

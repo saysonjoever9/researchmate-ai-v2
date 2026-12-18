@@ -1,0 +1,35 @@
+﻿<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="ResearchMate AI is a browser-based academic research workspace for topic discovery, literature search, APA 7 citations, RRL/RRS notes and proposal drafting." />
+    <meta name="theme-color" content="#4057D6" />
+    <link rel="icon" type="image/svg+xml" href="/logo-mark.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ResearchMate" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('rm:theme');
+          if (!t) t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+          if (t === 'dark') document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = t;
+          var m = document.querySelector('meta[name="theme-color"]');
+          if (m) m.setAttribute('content', t === 'dark' ? '#0D1424' : '#4057D6');
+        } catch (e) {}
+      })();
+    </script>
+    <title>ResearchMate AI</title>
+</head>
+
+<body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

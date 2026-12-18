@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@theme { --color-ink:#1B2540; --color-muted:#5B6478; --color-line:#E4E7EE; --color-paper:#F7F8FA; --color-accent:#4057D6; --color-violet:#6F55E8; --font-sans: "Inter","Segoe UI",system-ui,sans-serif; }
+
+/* Dark palette overrides the same tokens, so every utility adapts. */
+.dark {
+  color-scheme: dark;
+  --color-ink: #E7EBF5;
+  --color-muted: #9AA5BD;
+  --color-line: #29324A;
+  --color-paper: #0D1424;
+  --color-accent: #7C92FF;
+  --color-violet: #A493FF;
+}
+
+body { @apply bg-paper text-ink font-sans antialiased; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.card { @apply bg-white border border-line rounded-lg; }
+.btn { @apply inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium border border-line bg-white hover:bg-paper disabled:opacity-50 disabled:pointer-events-none; }
+.btn-primary { @apply inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium border bg-accent text-white border-accent hover:bg-accent/90 disabled:opacity-50 disabled:pointer-events-none; }
+.input { @apply w-full rounded-md border border-line bg-white px-3 py-2 text-sm placeholder:text-muted; }
+
+/* `bg-white` is the surface token in light mode; swap it to a dark surface without touching `text-white`.
+   `.card`, `.btn` and `.input` inline `bg-white` via @apply, so they need their own dark surface. */
+.dark .bg-white { background-color: #151D31; }
+.dark .card { background-color: #151D31; }
+.dark .btn { background-color: #1B2439; }
+.dark .input { background-color: #0F172A; }
+/* Solid accent fills carry white text, so use a darker blue that keeps contrast in dark mode. */
+.dark .btn-primary, .dark .bg-accent { background-color: #4C61E0; border-color: #4C61E0; }
+.dark .btn-primary:hover { background-color: #4257D2; }
+.dark .text-red-700 { color: #FCA5A5; }
+.dark .text-amber-700 { color: #FCD34D; }
+.dark .shadow-sm, .dark .shadow-xl { --tw-shadow-color: rgb(0 0 0 / 0.5); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
